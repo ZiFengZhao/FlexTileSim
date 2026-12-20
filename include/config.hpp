@@ -24,7 +24,6 @@ struct Config {
     int noc_router_latency = 2;  // cycles
     int noc_request_queue_depth = 4;
     // NoC queueing parameters
-    int an_noc_method = 0;                   // 2: traffic-aware 1: queueing with fixed parameters 0: hop-based
     int noc_sampling_period = 1000;          // sampling period (cycles)
     int noc_num_saved_samples = 5;           // maximum number of samples
     int noc_traffic_weight_mode = 0;         // 0: linear 1: exponential

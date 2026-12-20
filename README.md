@@ -1,300 +1,95 @@
 # FlexTileSim
 
-FlexTileSim is a performance simulation framework for fast and flexible system-level evaluation of tiled DNN accelerators (multi-core NPUs). It consists of a front-end for workload preparation and a back-end for architectural simulation.
+FlexTileSim is a system-level performance simulator for tiled DNN accelerators.
 
 <p align="center">
-  <img src="images/flextilesim.png" width="450">
+  <img src="images/flextilesim.png" width="450" alt="FlexTileSim workload preparation and simulation workflow">
 </p>
 
-<p align="center">
-  <em>FlexTileSim Framework Overview</em>
-</p>
+The front-end partitions DNN workloads, maps operations to tiles, and generates instructions for each tile. The back-end simulates how the tiles execute those instructions and access shared off-chip memory over the NoC.
 
-The front-end handles DNN partitioning, operator mapping, and code generation. The back-end models compute tiles interconnected via a NoC and shared off-chip memory.
+## Key Features
 
-FlexTileSim supports configurable architectural parameters and multiple simulation fidelity levels, enabling efficient design space exploration.
+### Multi-Fidelity Simulation
 
-**Key capabilities:**
-- Multi-fidelity system simulation  
-- Online traffic-aware analytical NoC modeling  
+You can select the NoC and DRAM models independently to balance simulation speed and fidelity.
 
----
+| Subsystem | Detailed mode | Analytical mode |
+| --- | --- | --- |
+| NoC | Cycle-accurate simulation with BookSim2 | Traffic-aware G/G/1 queueing model |
+| DRAM | DRAMSim3 | Configurable latency and bandwidth |
 
-## 1. Key Features
+All configurations use the same hybrid compute tile model. It simulates the four pipeline stages (fetch, decode, issue, and execute) cycle by cycle and estimates compute latency analytically. Each tile tracks instruction dependencies and models both a DMA engine and a compute engine.
 
-### **1.1 Multi-Fidelity Simulation**
+### Traffic-Aware NoC Model
 
-Flexible fidelity configuration is supported for major subsystems:
+Network traffic can change as a DNN workload moves from one layer to the next. The traffic-aware model periodically samples network activity and updates the arrival and service parameters of its G/G/1 queues. This lets the simulator adapt its latency estimates to changing traffic during a run.
 
-**Compute Tile**
-- 4-stage pipeline: Fetch, Decode, Issue, Execute  
-- DMA engine  
-- Compute engine (e.g., systolic array, vector unit)  
-- Scoreboard for dependency tracking  
-- The tile is implemented with a hybrid of analytical and cycle-accurate models, in which execution latency is computed analytically while the pipeline is simulated in a cycle-accurate manner
+To enable this model, set `noc_mode = 1` in the configuration file.
 
-**NoC**
-- Detailed mode: Booksim2 (cycle-accurate)  
-- Analytical mode: traffic-aware G/G/1 model  
+## Quick Start
 
-**DRAM**
-- Detailed mode: DRAMSim3  
-- Analytical mode: configurable latency/bandwidth  
+On Linux, install Bash, GNU Make, Flex, Bison, GCC, and a version of G++ that supports C++17. FlexTileSim has been tested with GCC 9.3.1. The example uses a precompiled workload and runs without Python.
 
----
-
-### **1.2 Traffic-aware NoC Analytical Model**
-
-DNN workloads exhibit dynamic traffic patterns that violate steady-state assumptions (e.g., Poisson arrival).
-
-FlexTileSim introduces an online analytical model that:
-- Continuously samples network traffic  
-- Dynamically updates arrival and service parameters  
-
-The model is integrated into an event-driven simulator, enabling closed-loop system simulation with adaptive NoC behavior.
-
----
-
-## 2. Repository Structure
-
-```text
-FlexTileSim/
-├── benchmarks/   # Front-end tools and workloads
-├── config/       # Simulation configs
-├── external/     # DRAMSim3, Booksim2
-├── include/      # Headers
-├── src/          # Source code
-├── log/          # Execution logs
-├── Env.cfg       # Environment setup
-├── Makefile
-
-## 3. Environment Setup
-The back-end is developed in C++17. GCC compiler is required.
-- gcc >= 9.3.1
-- g++ >= 9.3.1
-
-Python is required for front-end workload preparation.
-- Python >= 3.8.5
-- matplotlib >= 3.3.4
-- numpy >= 1.19.5
-
-FlexTileSim includes modified versions of ```DRAMSim3``` and ```Booksim2```
-These modules will be compiled automatically during the build process.
-
-## 4. Quick Start
-
-FlexTileSim has been tested on ```CentOS 7```. Other Linux distributions may work but have not been fully tested.
-
-### Step 1: Source environment
-
-Every time a new terminal is opened, initialize the environment:
+Run the following commands from the repository root. In each new shell, run `source Env.cfg` to set the shared library path and create the log directory.
 
 ```bash
 source Env.cfg
-```
-
-### Step 2: Build simulator
-
-Compile the simulator:
-
-```bash
 make build
-```
-
-The simulator binary will be generated:
-```build/npu_sim```
-
-### Step 3: Run example simulation
-
-Run the built-in example:
-
-```bash
 make run
 ```
 
-This command executes a precompiled AlexNet Conv3 layer on a 2-tile system configuration, which serves as a quick sanity test to ensure the simulator is functioning correctly.
+The build compiles FlexTileSim and BookSim2 and links the simulator against the bundled DRAMSim3 shared library. If that library is incompatible with your system, run `make -C external/DRAMsim3 -B libdramsim3.so` to rebuild it from source, then repeat the build.
 
-### Other commands
-
-Build Booksim only:
-
-```base
-make booksim
-```
-
-Clean build files:
-
-```bash
-make clean
-```
-
-or clean all library dependencies
-
-```bash
-make distclean
-```
-
-## 5. Input and Output
-
-### 5.1 Simulation Input
-
-The simulator requires a configuration file describing the system architecture and simulation parameters.
-
-Example configuration:
+`make run` simulates the third convolutional layer of AlexNet on two tiles using the [example configuration](config/alexnet_conv3_cfg.txt). The summary should include the following lines.
 
 ```text
-config/alexnet_conv3_cfg.txt
-```
-
-The configuration specifies:
-
-- Core architecture parameters
-
-- NoC configuration
-
-- DRAM configuration
-
-- Simulation parameters
-
-- Workload instruction file
-
-### 5.2 Simulation Output
-
-After simulation completes, the terminal prints summary statistics as follows:
-
-```text
-Simulation Statistics:
-
-Simulation time: 3.88 s
-Maximum cycle limit: 1000000
 Early termination: Yes
-Total cycles: 522649
+DDR Mode: Detailed
+NoC Mode: Detailed
+Maximum cycle limit: 1000000
+Total cycles: 253493
 Total instructions: 20882
-IPS: 5388.83
 ```
 
-Where IPS (Instructions Per Second) reflects the simulation speed across different modeling fidelity and DNN workloads
+For this example, `Early termination: Yes` means both tiles finished before the cycle limit. If you see `No`, check for timeout messages before interpreting the cycle count.
 
-### Execution Trace (Optional)
+## Input and Output
 
-Simulation traces can be enabled in the configuration file:
+### Simulation Input
 
-```text
-enable_log = 1
-log_dir = ./log
-log_file = log.log
-```
-
-Example trace output:
-
-```text
-Initializing FlexNPUSim Simulator...
-
-Creating Detailed Cores...
-Loaded 8 instructions for core 0
-Loaded 8 instructions for core 1
-
-Creating Analytical DDR...
-DDR Frequency: 3.2 GHz
-
-Creating Detailed NoC...
-Mesh Size: 2 x 2
-
-Starting Simulation...
-[Tick 0-CoreCycle 0] Core 0 Fetch ...
-[Tick 100-CoreCycle 1] Core 0 Decode ...
-```
-
-These traces provide fine-grained visibility of simulator behavior, including:
-
-- instruction execution
-
-- NoC activity
-
-- DRAM accesses
-
-- cycle-level events
-
-## 6. Simulation Configuration
-
-FlexTileSim uses a configuration file to specify architectural parameters.
-The configuration is divided into four sections.
-
-### Compute Tile
-
-Key parameters:
-
-- core_num: number of compute tiles
-- npu_freq: Compute tile frequency (GHz)
-- systolic_array_size: dimension of the systolic array (e.g., 16x16)
-
-### NoC
-
-- noc_mode: model fidelity; 0 -> detailed NoC (BookSim2); 1 -> analytical model
-- noc_freq: NoC frequency (GHz)
-
-### DRAM
-
-- ddr_mode: model fidelity; 0 -> detailed NoC (DRAMSim3); 1 -> analytical model
-- ddr_bandwidth:  DRAM bandwidth (GB/s); only valid in analytical mode
-
-### Simulation Parameters
-
-Important options:
-
-- max_sim_cycle: maximum allowed simulation cycles
-- inst_file: workload instruction binary
-- enable_log: enable detailed execution traces
-
-## 7. Reproducing Manuscript Results
-
-FlexTileSim provides one-click scripts to reproduce the NoC synthetic traffic experiments presented in the manuscript.
-
-### 7.1 NoC Synthetic Traffic Experiments
-
-These experiments evaluate the analytical NoC model under various traffic patterns and parameter configurations, generating Figure 11 and Figure 14 in the manuscript.
-
-#### Steps to reproduce
+Pass a configuration file to the simulator from the repository root. The following command runs the same example as `make run`.
 
 ```bash
-cd exp/synthetic_traffic
-./run_noc_experiments.sh
+./build/npu_sim config/alexnet_conv3_cfg.txt
 ```
 
-### **7.2 Full-System Simulation**
+### Simulation Output
 
-This set of experiments evaluates the accuracy and efficiency of FlexTileSim under full-system DNN workloads, corresponding to Table V and Fig. 10 in the manuscript.
+The simulator prints a summary when the run ends.
 
----
+| Metric | Meaning |
+| --- | --- |
+| `Total cycles` | Maximum cycle count across all simulated tiles |
+| `Total instructions` | Sum of the instruction counts across all tiles |
+| `Simulation time` | Wall-clock time spent in the simulation loop on the host |
+| `IPS` | Simulated instructions per second of host time |
 
-#### **Accuracy Validation (Table V)**
+For a fixed tile frequency, use `Total cycles` to compare workload execution times on the simulated accelerator. Use `Simulation time` and `IPS` to compare simulator performance. Both depend on the host hardware and system load.
 
-To reproduce the system-level accuracy validation results:
+## Configuration
 
-```bash
-cd exp/accuracy
-python3 plt_sys_accuracy.py
-```
+The [example configuration](config/alexnet_conv3_cfg.txt) has separate sections for the compute tiles, NoC, DRAM, and simulation settings. Several key parameters are listed as below:
 
-This script processes the simulation results and generates the accuracy comparison between analytical and detailed models.
+| Setting | Purpose |
+| --- | --- |
+| `core_num`, `inst_file` | Select the tile count and a workload binary generated for that count. |
+| `npu_freq`, `systolic_array_size` | Set the tile frequency in GHz and the side length of the systolic array. |
+| `noc_mode` | Use BookSim2 (`0`) or the traffic-aware queueing model (`1`). |
+| `ddr_mode` | Use DRAMSim3 (`0`) or the analytical DRAM model (`1`). |
+| `max_sim_cycle` | Limit the number of simulated tile cycles. |
+| `enable_log`, `log_dir`, `log_file` | Set `enable_log = 1` to write a log at the configured location. |
 
-#### **Large-Scale Simulation Efficiency (Fig. 9)**
+## License
 
-To reproduce the 32-tile system simulation speedup results:
-
-```bash
-cd exp/speedup
-python3 plt_speedup.py
-```
-
-This script evaluates the performance improvement of different simulation fidelity modes over cycle-accurate simulation across different system scales.
-
-Note that the above Python scripts operate on pre-generated sweep results. These results are included in the repository and can be directly used to reproduce the figures without rerunning simulations.
-
-For users interested in regenerating the full set of experimental data, a helper script is provided at the project root:
-
-```bash
-./run_large_scale_sweep.sh
-```
-
-This script explores multiple DNN workloads and core-count configurations to produce the complete dataset used in the evaluation. Depending on the system configuration and selected modeling fidelity, execution time may vary.
+FlexTileSim is licensed under the [MIT License](LICENSE).

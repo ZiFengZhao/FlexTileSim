@@ -38,7 +38,6 @@ private:
     int m_router_pipeline_latency;  // (e.g., 2 cycles)
     int m_link_latency;             //  (e.g., 1 cycle)
     size_t m_link_width_bytes;      //  (e.g., 64 bytes)
-    int m_an_noc_method;
 
     // --- G/G/1 model parameters ---
     // double m_cs2;

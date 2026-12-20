@@ -253,15 +253,6 @@ void Simulator::print_stats() {
     // print noc & ddr mode
     logger.log("  DDR Mode: %s", cfg.ddr_mode == 0 ? "Detailed" : "Analytical");
     logger.log("  NoC Mode: %s", cfg.noc_mode == 0 ? "Detailed" : "Analytical");
-    if (cfg.noc_mode == 1) {
-        if (cfg.an_noc_method == 0) {
-            logger.log("  NoC Method: %s", "Only Hop-based");
-        } else if (cfg.an_noc_method == 1) {
-            logger.log("  NoC Method: %s", "queue-based with fixed parameters");
-        } else if (cfg.an_noc_method == 2) {
-            logger.log("  NoC Method: %s", "queue-based with adaptive parameters");
-        }
-    }
 
     logger.log("  Simulation time: %.6f s", sim_time_s);
     logger.log("  Maximum cycle limit: %d", _max_sim_cycle);
@@ -275,15 +266,6 @@ void Simulator::print_stats() {
     std::cout << "  Early termination: " << (isEarlyFinished() ? "Yes" : "No") << std::endl;
     std::cout << "  DDR Mode: " << (cfg.ddr_mode == 0 ? "Detailed" : "Analytical") << std::endl;
     std::cout << "  NoC Mode: " << (cfg.noc_mode == 0 ? "Detailed" : "Analytical") << std::endl;
-    if (cfg.noc_mode == 1) {
-        if (cfg.an_noc_method == 0) {
-            std::cout << "  Method: Only Hop-based" << std::endl;
-        } else if (cfg.an_noc_method == 1) {
-            std::cout << "  Method: queue-based + fixed parameters" << std::endl;
-        } else if (cfg.an_noc_method == 2) {
-            std::cout << "  Method: queue-based + adaptive parameters" << std::endl;
-        }
-    }
 
     std::cout << "  Maximum cycle limit: " << _max_sim_cycle << std::endl;
 

@@ -58,8 +58,6 @@ Config Config::from_file(const std::string& path) {
             c.noc_router_latency = std::stoi(v);
         else if (k == "noc_request_queue_depth")
             c.noc_request_queue_depth = std::stoi(v);
-        else if (k == "an_noc_method")
-            c.an_noc_method = std::stoi(v);
         else if (k == "noc_sampling_period")
             c.noc_sampling_period = std::stoi(v);
         else if (k == "noc_num_saved_samples")

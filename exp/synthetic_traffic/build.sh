@@ -1,1 +1,0 @@
-g++ -O2 noc_sim.cpp -o main

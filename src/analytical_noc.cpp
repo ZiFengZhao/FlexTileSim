@@ -58,7 +58,6 @@ AnalyticalNOC::AnalyticalNOC(Simulator* sim, const Config& cfg, Logger& logger, 
     m_router_pipeline_latency = cfg.noc_router_latency;
     m_link_width_bytes = cfg.noc_link_width;
     m_link_latency = cfg.noc_link_latency;
-    m_an_noc_method = cfg.an_noc_method;
     m_request_queue_depth = cfg.noc_request_queue_depth;
     ni_request_queues.resize(m_num_routers);
     m_num_cores = cfg.core_num;
@@ -90,13 +89,9 @@ AnalyticalNOC::AnalyticalNOC(Simulator* sim, const Config& cfg, Logger& logger, 
     logger.log("Link Latency: %d", m_link_latency);
     logger.log("Request Queue Depth: %d", m_request_queue_depth);
 
-    if (m_an_noc_method == 1 || m_an_noc_method == 2) {
-        logger.log("Using queue-based analytical NoC model");
-        logger.log("Sampling Period: %d cycles", m_sampling_period);
-        logger.log("Sliding Window Size: %d", m_num_saved_sample_points);
-    } else {
-        logger.log("Using distance-based analytical NoC model");
-    }
+    logger.log("Using traffic-aware queueing model");
+    logger.log("Sampling Period: %d cycles", m_sampling_period);
+    logger.log("Sliding Window Size: %d", m_num_saved_sample_points);
     logger.log("Analytical NoC initialized!");
 }
 
@@ -370,24 +365,15 @@ double AnalyticalNOC::computeChannelWaitingTime(int router_id, int out_port) {
         return 0.0;
     }
 
-    if (m_an_noc_method == 2) {
-        return m_router_channels[router_id][out_port].waiting_time;
-    } else {
-        return m_router_channels[router_id][out_port].service_time;
-    }
+    return m_router_channels[router_id][out_port].waiting_time;
 }
 
 double AnalyticalNOC::computePathLatency(const std::vector<int>& path, int num_flits) {
     double total_latency = 0.0;
 
-    for (size_t i = 0; i < path.size(); i++) {
-        int router_id = path[i];
-
+    for (int router_id : path) {
         total_latency += m_router_pipeline_latency + m_link_latency;
-
-        if (m_an_noc_method >= 1) {
-            total_latency += computeChannelWaitingTime(router_id, 0);
-        }
+        total_latency += computeChannelWaitingTime(router_id, 0);
     }
 
     int body_flits = num_flits - 1;
@@ -400,37 +386,12 @@ double AnalyticalNOC::computePathLatency(const std::vector<int>& path, int num_f
 
 int AnalyticalNOC::getEstimatedLatency(int src_tile_id, int dst_tile_id, int payload_size) {
     int num_flits = static_cast<int>(std::ceil(payload_size / (double)m_link_width_bytes));
-    if (m_an_noc_method == 0) {
-        int src_x = src_tile_id % m_noc_mesh_width;
-        int src_y = src_tile_id / m_noc_mesh_width;
-        int dst_x = dst_tile_id % m_noc_mesh_width;
-        int dst_y = dst_tile_id / m_noc_mesh_width;
-        int dx = std::abs(dst_x - src_x);
-        int dy = std::abs(dst_y - src_y);
-        int hops = dx + dy;
+    const auto path = getRoutingPath(src_tile_id, dst_tile_id);
 
-        int link_cycles = hops * m_link_latency;
-        int router_cycles = (hops + 1) * m_router_pipeline_latency;
-        int serialize_cycles = num_flits;
+    m_current_sample_packets.push_back({src_tile_id, dst_tile_id, num_flits, getCycle()});
+    updateTrafficSampling();
 
-        return link_cycles + router_cycles + serialize_cycles;
-    } else {
-        std::vector<int> path = getRoutingPath(src_tile_id, dst_tile_id);
-
-        if (m_an_noc_method == 2) {
-            PacketRecord record = {.src_node = src_tile_id,
-                                   .dst_node = dst_tile_id,
-                                   .packet_size_flits = num_flits,
-                                   .injection_cycle = getCycle()};
-            m_current_sample_packets.push_back(record);
-
-            updateTrafficSampling();
-        }
-
-        double latency = computePathLatency(path, num_flits);
-
-        return static_cast<int>(std::ceil(latency));
-    }
+    return static_cast<int>(std::ceil(computePathLatency(path, num_flits)));
 }
 
 void AnalyticalNOC::sendMsg(Message& msg) {
@@ -523,9 +484,7 @@ void AnalyticalNOC::tick() {
         }
     }
 
-    if (m_an_noc_method == 2) {
-        updateTrafficSampling();
-    }
+    updateTrafficSampling();
 }
 
 void AnalyticalNOC::scheduleNextEvent() {}

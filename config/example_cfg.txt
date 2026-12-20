@@ -14,7 +14,7 @@ ce_cycle_factor = 1            # CE cycle factor
 ce_cycle_bias = 2              # CE cycle bias
 
 # ---- NoC Configuration ----
-noc_mode = 1                   # NoC type: 1 (analytic) or 0 (detail)
+noc_mode = 1                   # NoC model: 1 (traffic-aware queueing) or 0 (BookSim2)
 booksim_cfg_path = ./external/Booksim2/src/examples/mesh22_lat # Booksim configuration file path
 noc_freq = 3.2                 # NoC frequency (GHz)
 noc_link_width = 64            # NoC link width (bytes)
@@ -23,7 +23,6 @@ noc_router_latency = 1         # NoC router latency (cycles)
 noc_mesh_width = 2             # number of routers in x direction
 noc_mesh_height = 1            # number of routers in y direction
 noc_request_queue_depth = 4    # NoC request queue depth
-an_noc_method = 2              # analytic NoC method: 2 (traffic-aware) or 1 (queueing with fixed parameters) or 0 (hop-based)           
 noc_sampling_period = 1000     # NoC sampling period
 noc_num_saved_samples = 5    # maximum number of samples in sliding window
 
